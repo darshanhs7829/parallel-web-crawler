@@ -38,7 +38,9 @@ final class ProfilingMethodInterceptor implements InvocationHandler {
     //       methods, the interceptor should record how long the method call took, using the
     //       ProfilingState methods.
 
-    if (method.getDeclaringClass() == Object.class) {
+    if (method.getDeclaringClass() == Object.class
+            && method.getName().equals("equals")) {
+
       return method.invoke(delegate, args);
     }
 
@@ -52,13 +54,7 @@ final class ProfilingMethodInterceptor implements InvocationHandler {
 
     try {
 
-      return method.invoke(delegate, args);
-
-    } catch (InvocationTargetException e) {
-
-      throw e.getCause();
-
-    } finally {
+      Object result = method.invoke(delegate, args);
 
       if (isProfiled) {
 
@@ -69,6 +65,36 @@ final class ProfilingMethodInterceptor implements InvocationHandler {
                 method,
                 Duration.between(start, end));
       }
+
+      return result;
+
+    } catch (InvocationTargetException e) {
+
+      if (isProfiled) {
+
+        Instant end = clock.instant();
+
+        state.record(
+                delegate.getClass(),
+                method,
+                Duration.between(start, end));
+      }
+
+      throw e.getCause();
+
+    } catch (IllegalAccessException e) {
+
+      if (isProfiled) {
+
+        Instant end = clock.instant();
+
+        state.record(
+                delegate.getClass(),
+                method,
+                Duration.between(start, end));
+      }
+
+      throw new RuntimeException(e);
     }
   }
 }
